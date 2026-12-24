@@ -131,7 +131,7 @@ extern "C" __declspec(dllexport) Status vise_plugin_init(const Host* h, Info* in
     info->abi_major = 1;
     info->abi_minor = 5;
     info->name = view("gta4-car-physics");
-    info->version = view("1.0");
+    info->version = view("1.1");
     info->author = view("gta4-car-physics");
     int32_t can = 0;
     if (host->query_capability(host->ctx, view("pause_menu"), &can) != 0 || !can) {

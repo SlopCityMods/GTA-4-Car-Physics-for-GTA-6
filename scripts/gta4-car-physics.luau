@@ -1,4 +1,4 @@
--- GTA 4 Car Physics
+-- GTA 4 Car Physics 1.1
 -- Makes the car you drive lean, dive, slide and brake with GTA 4's handling values.
 -- Switch it on or off in the pause menu, under VISE Plugins.
 
@@ -33,10 +33,22 @@ local SIZES = {
 local SIZE_OF_KIND: { [string]: string } = { suv = "tall", van = "tall", truck = "big" }
 local TALL = "ambulance ambulance2 bobcatxl boxville burrito cavalcade3 contender landstalker2 minivan patriot3 rancher reblagts speedo"
 local BIG = "airbus benson biff bus2 coach firetruk2 mule packer phantom3 rentalbus stockade"
--- How a GTA 6 car's body answers a push, fitted to 50 seconds of real driving in the Aleutian:
--- its springs, its damping, and how much cornering leans it by itself.
-local ROLL_SPRING, ROLL_DAMP, ROLL_SELF = 110, 27, 0.45
-local OWN_PITCH_W, OWN_PITCH_D = 9.0, 0.4
+-- How a GTA 6 car answers a push. A heavy van feels far less of the same push than a sports car.
+-- 26 cars were pushed standing still, and their weight and size say most of it, so this is worked
+-- out for whatever car is driven. Each row is a power law: the value of a car of 1800 kg, 2.1 m
+-- wide, 5 m long and 1.5 m high, then the powers of its weight, width, length and height.
+-- "feels" is the share of a push that arrives; springs and damping are per push.
+local ANSWER = {
+    rollFeels = { -0.718, 0.16, -0.62, -0.662, -1.203 },
+    rollSpring = { 4.831, 0.064 },
+    rollDamp = { 2.581, 0.198 },
+    pitchFeels = { -0.455, -0.155, 0.13, -1.681, -0.479 },
+    pitchSpring = { 4.471, 0.951 },
+    pitchDamp = { 2.086, 1.079 },
+}
+local MIDDLE = { 1800, 2.1, 5, 1.5 }
+local SMALLEST, LARGEST = { 1050, 1.85, 4.16, 1.24 }, { 9200, 3.3, 13.25, 3.5 } -- of the cars that were pushed
+local ROLL_SELF = 0.45 -- how much cornering leans a car by itself, from driving
 local HOLD_LEAN, MOST_LEAN, MOST_DIVE = math.rad(9), math.rad(12), math.rad(6) -- held in a corner, and swinging past it
 local FADE_FROM, FADE_TO = math.sin(math.rad(11)), math.sin(math.rad(17))
 -- A push that takes more than the car's weight off the inner wheels lifts them, so stay below it.
@@ -202,14 +214,52 @@ end
 
 -- How a GTA 4 car with these values rocks and leans. Its file says how strong the springs are:
 -- 1 / (force * 4 wheels) = how deep, in metres, the car sits in them.
-local function bodyFor(model: any): any
+local lowCorner, highCorner = buffer.create(32), buffer.create(32)
+
+-- What the car in the world weighs and measures, put into ANSWER.
+local function answerOf(entity: any, model: any): (any, number)
+    local mass = call("ENTITY::_GET_ENTITY_MASS", "h->f32", entity)
+    buffer.fill(lowCorner, 0, 0)
+    buffer.fill(highCorner, 0, 0)
+    call("MISC::GET_MODEL_DIMENSIONS", "u64,buf,buf->", model, lowCorner, highCorner)
+    local size = { if type(mass) == "number" then mass else 0 }
+    for i = 0, 2 do
+        size[i + 2] = buffer.readf32(highCorner, i * 4) - buffer.readf32(lowCorner, i * 4)
+    end
+    local out = {}
+    for name, row in ANSWER :: { [string]: { number } } do
+        local sum = row[1]
+        for i = 2, #row do
+            local v = size[i - 1]
+            if not (v > 0.1 and v < 1e6) then
+                v = MIDDLE[i - 1] -- could not be read
+            end
+            v = math.max(SMALLEST[i - 1], math.min(LARGEST[i - 1], v))
+            sum += row[i] * math.log(v / MIDDLE[i - 1])
+        end
+        out[name] = math.exp(sum)
+    end
+    return out, size[1]
+end
+
+local function bodyFor(entity: any, model: any): any
     local found = rowFor(model)
     local force, damp, z, grip, brakes = table.unpack(found[1])
     local stiff = 4 * force * G -- per kg, and per metre of travel
     local size = (SIZES :: any)[found[3]]
     local high = size[1] + z -- the weight's height above the road
     local wide, long = size[2] * size[2], HALF_LONG * HALF_LONG
+    local answer, mass = answerOf(entity, model)
     return {
+        mass = mass,
+        rollFeels = answer.rollFeels,
+        -- what it takes to get the body going, turned down for the heaviest: more would jerk
+        rollStart = math.min(6, 1 / answer.rollFeels),
+        rollSpring = answer.rollSpring,
+        rollDamp = answer.rollDamp,
+        pitchStart = math.min(6, 1 / answer.pitchFeels),
+        pitchSpring = answer.pitchSpring,
+        pitchDamp = answer.pitchDamp,
         what = found[2],
         rollW = math.sqrt(stiff * HALF_WIDE * HALF_WIDE / 0.5),
         pitchW = math.sqrt(stiff * long / PITCH_K2),
@@ -309,10 +359,10 @@ local function drive(dt: number)
         lvx, lvy, lvz = vx, vy, vz
         local model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", now)
         if model ~= nil and call("VEHICLE::IS_THIS_MODEL_A_CAR", "u64->b", model) == true then
-            local b = bodyFor(model)
+            local b = bodyFor(now, model)
             body, cap = b, 1
-            vise.log(string.format("gta4-car-physics: %s, rocks at %.2f a second, leans %.1f degrees at 5 m/s2",
-                b.what, b.rollW / (2 * math.pi), math.deg(b.lean) * 5))
+            vise.log(string.format("gta4-car-physics: %s, %.0f kg, feels %.0f%% of a push, rocks at %.2f a second, leans %.1f degrees at 5 m/s2",
+                b.what, b.mass, b.rollFeels * 100, b.rollW / (2 * math.pi), math.deg(b.lean) * 5))
         end
         return
     end
@@ -374,9 +424,9 @@ local function drive(dt: number)
     rollX, rollV, rollA = rock4(rollX, rollV, clamp(side, HOLD_LEAN / math.max(0.0001, leans)), dt, body.rollW, damping)
     pitchX, pitchV, pitchA = rock4(pitchX, pitchV, along, dt, body.pitchW, damping)
     local wantRoll, wantPitch = clamp(leans * rollX, MOST_LEAN), clamp(dives * pitchX, MOST_DIVE)
-    local roll = leans * rollA + ROLL_DAMP * leans * rollV + ROLL_SPRING * wantRoll - ROLL_SELF * side
-    local pitch = dives * pitchA + 2 * OWN_PITCH_D * OWN_PITCH_W * dives * pitchV
-        + OWN_PITCH_W * OWN_PITCH_W * (wantPitch - body.ownDive * along)
+    local roll = body.rollStart * leans * rollA + body.rollDamp * leans * rollV + body.rollSpring * wantRoll - ROLL_SELF * side
+    local pitch = body.pitchStart * dives * pitchA + body.pitchDamp * dives * pitchV
+        + body.pitchSpring * (wantPitch - body.ownDive * along)
     local tilt, nose = roadUnder(rx, ry, rz, fx, fy, fz)
     if tilt ~= nil and ease >= 1 then
         local miss = wantRoll - tilt
