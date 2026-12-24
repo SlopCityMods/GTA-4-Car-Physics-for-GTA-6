@@ -1,6 +1,8 @@
-# GTA 4 Car Physics 1.0
+# GTA 4 Car Physics 1.1
 
-For GTA 6 with VISE, written with Claude.
+For GTA 6 with VISE, tested on vodka.
+
+(Claude was used to make this)
 
 Makes the car you drive handle more like GTA 4: the body leans in corners, the nose dips under braking, and the car rocks once or twice before it settles. Cars also run a little wider in corners and take longer to stop.
 
@@ -40,12 +42,23 @@ Open `scripts\gta4-car-physics.luau` in Notepad. The numbers are at the top:
 
 Spring strength, damping, grip, brakes and weight height come from GTA 4's `handling.dat`. About 50 vehicles that are in both games, or have a close GTA 4 relative, use that vehicle's values. The rest use the typical values for their type: sports, sedan, muscle, classic, SUV, van or truck.
 
-The mod works out how far a GTA 4 car would lean at that moment, compares it with how far yours is leaning on the road, and pushes the body to match. It does not replace GTA 6's physics, so it is close to GTA 4 rather than a copy.
+The mod works out how far a GTA 4 car would lean at that moment, compares it with how far yours is leaning on the road, and pushes the body to match. A heavy van feels much less of the same push than a sports car, so the push is worked out from the weight and size of whatever car you get into. It does not replace GTA 6's physics, so it is close to GTA 4 rather than a copy.
 
 ## Known issues
 
 - SUVs and other soft vehicles lean less than in GTA 4 in the hardest corners. GTA 6's own springs hold them back.
 - An inner wheel can lift for a moment in hard corners.
+- The push is estimated from weight and size, based on 26 measured cars. Unusual vehicles may feel too soft or too stiff.
+
+## Changes
+
+**1.1**
+
+- The push now depends on the weight and size of the car, instead of being the same for all of them. The difference is small in most cars and clearest in vans.
+
+**1.0**
+
+- First release.
 
 ## Source
 
