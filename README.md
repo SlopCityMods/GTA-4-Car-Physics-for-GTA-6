@@ -1,6 +1,10 @@
-# GTA 4 Car Physics 1.1
+# CarHandlingIV
 
-For GTA 6 with VISE, tested on vodka/vodka-rdna.
+<img width="440" height="248" alt="car-handling-mod-github" src="https://github.com/user-attachments/assets/8b8394be-d0aa-4485-ba18-912b0ce625d0" />
+
+
+
+For GTA 6 with VISE, tested on vodka/vodka-rdna. Should work on other larp-based projects.
 
 (Claude was used to make this)
 
@@ -43,12 +47,6 @@ Open `scripts\gta4-car-physics.luau` in Notepad. The numbers are at the top:
 Spring strength, damping, grip, brakes and weight height come from GTA 4's `handling.dat`. About 50 vehicles that are in both games, or have a close GTA 4 relative, use that vehicle's values. The rest use the typical values for their type: sports, sedan, muscle, classic, SUV, van or truck.
 
 The mod works out how far a GTA 4 car would lean at that moment, compares it with how far yours is leaning on the road, and pushes the body to match. A heavy van feels much less of the same push than a sports car, so the push is worked out from the weight and size of whatever car you get into. It does not replace GTA 6's physics, so it is close to GTA 4 rather than a copy.
-
-## Known issues
-
-- SUVs and other soft vehicles lean less than in GTA 4 in the hardest corners. GTA 6's own springs hold them back.
-- An inner wheel can lift for a moment in hard corners.
-- The push is estimated from weight and size, based on 26 measured cars. Unusual vehicles may feel too soft or too stiff.
 
 ## Changes
 
