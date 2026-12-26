@@ -1,6 +1,6 @@
 # GTA 4 Car Physics 1.1
 
-For GTA 6 with VISE, tested on vodka.
+For GTA 6 with VISE, tested on vodka/vodka-rdna.
 
 (Claude was used to make this)
 
@@ -10,7 +10,7 @@ Only the car you are driving is affected. Traffic, bikes, boats and aircraft are
 
 ## Requirements
 
-VISE with Luau scripts enabled. Made and tested with VISE 0.9.8 on game version 1.0.2.1 in VODKA.
+VISE with Luau scripts enabled. Made and tested with VISE 0.9.8 on game version 1.0.2.1 in VODKA/RDNA.
 
 ## Install
 
